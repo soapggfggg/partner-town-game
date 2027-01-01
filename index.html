@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Partner: a small Japanese town</title>
+<meta name="description" content="Walk through a small Japanese town in spring: a red bridge, a riverside cafe, a passing train and a kei car circuit. Plays in the browser.">
+<meta name="theme-color" content="#2e7d5b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232e7d5b'/%3E%3Cg fill='%23f9bfd0'%3E%3Ccircle cx='16' cy='9' r='5'/%3E%3Ccircle cx='23' cy='14' r='5'/%3E%3Ccircle cx='20' cy='22' r='5'/%3E%3Ccircle cx='12' cy='22' r='5'/%3E%3Ccircle cx='9' cy='14' r='5'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='3' fill='%23c8392f'/%3E%3C/svg%3E">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+:root{--ink:#1d2b24;--paper:#fbf6ea;--cream:#f3ead2;--green:#2e7d5b;--green-d:#225f45;--red:#c8392f;--petal:#f9bfd0;--mute:#5d6a61;
+--font:"Hiragino Maru Gothic ProN","Zen Maru Gothic","BIZ UDPGothic","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+--t:max(12px,env(safe-area-inset-top));--b:max(14px,env(safe-area-inset-bottom));--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right))}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#b9c4d6;color:var(--ink);font:16px/1.45 var(--font);-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .5s;user-select:none;-webkit-user-select:none}
+.playing #hud{opacity:1;visibility:visible}#hud>*,#hud button,#hud form{pointer-events:auto}
+#rotate{display:none;position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#ffeef4,#e8f4ec);place-items:center;text-align:center;padding:24px}#rotate .in{max-width:320px}#rotate .ph{font-size:64px;display:block;animation:tilt 1.6s ease-in-out infinite}@keyframes tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}#rotate h2{margin:10px 0 4px}#rotate p{margin:0;color:var(--mute)}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
+#fps{position:absolute;right:var(--r);top:var(--t);padding:5px 13px;border-radius:999px;background:rgba(29,43,36,.72);color:#ffe3ee;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+#fade{position:fixed;inset:0;background:var(--paper);opacity:0;pointer-events:none;transition:opacity .25s}#fade.on{opacity:1}
+
+/* station name board: the one motif, used for arrival and for where you are */
+.board{background:linear-gradient(180deg,#fffaf0,var(--paper));border-radius:18px;border:2px solid #f6cdd8;box-shadow:0 1px 0 #fff inset,0 10px 30px rgba(24,32,40,.28);overflow:hidden}
+.line{position:relative;height:14px;background:var(--green)}.line::after{content:"";position:absolute;left:50%;top:0;width:14px;height:14px;margin-left:-7px;background:var(--red)}
+#where{position:absolute;left:var(--l);top:var(--t);min-width:176px;text-align:center}
+#where .in{padding:7px 16px 5px}#place-ja{display:block;font-size:20px;font-weight:700;line-height:1.2}#place-en{display:block;font-size:13px;color:var(--mute)}
+#where .line{height:7px}#where .line::after{width:7px;height:7px;margin-left:-3.5px}#when{display:flex;justify-content:space-between;padding:3px 12px 4px;font-size:13px;font-variant-numeric:tabular-nums}
+
+#start{position:fixed;inset:0;display:grid;align-items:center;padding:var(--t) var(--r) var(--b) clamp(16px,7vw,110px);pointer-events:none;transition:opacity .4s}
+.playing #start{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+#start .board{width:min(430px,100%);pointer-events:auto;text-align:center}
+#start header{padding:22px 24px 14px}h1{margin:0;font-size:46px;line-height:1.1;font-weight:700}h1+p{margin:4px 0 0;font-size:16px;color:var(--mute)}
+#start .line{height:22px}#start .line::after{width:22px;height:22px;margin-left:-11px}
+#start form{padding:18px 24px 22px;display:grid;gap:14px;text-align:left}label,legend{font-size:14px;font-weight:600;padding:0}
+#name{width:100%;margin-top:5px;padding:11px 13px;border:2px solid #cfc7b1;border-radius:6px;background:#fff;font-size:17px}#name:focus{border-color:var(--green);outline:none}
+fieldset{border:0;margin:0;padding:0;min-width:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px}
+.pair label{position:relative;display:block}.pair input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pair span{display:block;padding:10px;text-align:center;border:2px solid #cfc7b1;border-radius:6px;background:#fff;font-weight:600}.pair input:checked+span{border-color:var(--green);background:#e5f0e6;color:var(--green-d)}.pair input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
+.go{border:0;border-radius:999px;background:linear-gradient(90deg,var(--green),#e88ca7);color:#fff;font-weight:700;font-size:18px;padding:13px;min-height:50px}.go:hover{background:var(--green-d)}.go:disabled{background:#8fa79a;cursor:progress}
+#load{height:4px;background:#ddd5c0;border-radius:2px;overflow:hidden}#load i{display:block;height:100%;width:4%;background:var(--red);transition:width .3s}#ready #load{visibility:hidden}
+.tip{margin:0;font-size:14px;color:var(--mute);text-align:center}.touch .k,html:not(.touch) .m{display:none}
+
+.top{position:absolute;left:var(--l);bottom:var(--b);display:flex;flex-direction:column;gap:7px;align-items:flex-start}.top .pill{min-height:36px;padding:5px 14px;font-size:14px}
+.pill{min-height:44px;padding:8px 15px;border:2px solid #f3c3d2;border-radius:999px;background:rgba(255,248,240,.95);box-shadow:0 3px 12px rgba(24,32,40,.22);font-size:15px;font-weight:600}.pill:hover{background:#fff}
+#act{position:absolute;left:var(--l);bottom:calc(var(--b) + 262px);transform:translateY(16px);border-radius:999px!important;display:flex;align-items:center;gap:11px;max-width:min(370px,calc(100vw - 28px));padding:9px 17px 9px 10px;border:0;border-radius:8px;background:var(--green);color:#fff;box-shadow:0 8px 24px rgba(20,40,30,.35);text-align:left;opacity:0;visibility:hidden;transition:opacity .16s,transform .16s,visibility .16s}
+#act.on{opacity:1;visibility:visible;transform:none}#act kbd{flex:none;font:700 15px var(--font);background:var(--paper);color:var(--green-d);border-radius:5px;width:32px;height:32px;display:grid;place-items:center}
+#act-en{display:block;font-weight:700;line-height:1.25}#act-ja{display:block;font-size:13px;opacity:.9}
+#toast{position:absolute;left:50%;top:calc(var(--t) + 92px);transform:translate(-50%,-8px);width:max-content;max-width:min(440px,calc(100vw - 32px));padding:10px 20px;border-radius:6px;background:rgba(29,43,36,.9);color:#fff;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none!important}
+#toast.on{opacity:1;transform:translate(-50%,0)}#toast p{margin:0}#toast-ja{font-size:14px;color:var(--petal)}
+#chatbox{position:absolute;left:calc(var(--l) + 150px);bottom:var(--b);width:min(320px,calc(100vw - 28px));display:flex;flex-direction:column;gap:6px}
+#log{list-style:none;margin:0;padding:0;max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:15px}#log li{align-self:flex-start;background:rgba(251,246,234,.92);border-radius:6px;padding:4px 10px;overflow-wrap:anywhere;max-width:100%}#log b{margin-right:7px;color:var(--green-d)}
+#chat{display:flex;gap:6px}#chat-in{flex:1;min-width:0;min-height:44px;padding:8px 12px;border:0;border-radius:6px;background:rgba(251,246,234,.94);box-shadow:0 3px 12px rgba(24,32,40,.2);font-size:16px}#chat-in::placeholder{color:#66716a}
+#btn-chat{display:none}.emote{position:absolute;left:var(--l);bottom:calc(var(--b) + 212px);display:flex;gap:8px}
+#stick{display:none;position:absolute;right:calc(var(--r) + 6px);bottom:calc(var(--b) + 8px);width:124px;height:124px;border-radius:50%;background:rgba(251,246,234,.34);border:2px solid rgba(251,246,234,.72);touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f9bfd0);border:2px solid #fff;box-shadow:0 3px 10px rgba(24,32,40,.3);pointer-events:none}
+.touch #stick{display:block}.touch #btn-chat{display:block}.touch #act kbd{display:none}.touch #act{padding-left:17px}
+.touch #chatbox{bottom:auto;top:calc(var(--t) + 140px);left:var(--l);display:none}.touch #chatbox.open{display:flex;flex-direction:column-reverse}.touch #act{bottom:calc(var(--b) + 262px);left:var(--l);right:auto;transform:translateY(16px);max-width:min(250px,calc(100vw - 172px))}.touch #act.on{transform:none}
+#timebar{position:absolute;left:var(--l);top:calc(var(--t) + 96px);display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-start;max-width:min(430px,calc(100vw - 16px))}
+#timebar .pill{min-height:40px;padding:7px 12px;font-size:14px}
+#timebar .pill.on{background:var(--green);color:#fff}
+.touch #act{min-height:58px;font-size:17px}
+@media (max-width:760px){#timebar{top:calc(var(--t) + 84px)}#timebar .pill{padding:6px 9px;font-size:13px;min-height:36px}}
+#lap{position:absolute;left:50%;top:var(--t);transform:translateX(-50%);display:flex;gap:16px;align-items:baseline;padding:8px 18px;border-radius:6px;background:rgba(29,43,36,.9);color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}#lap-time{font-size:24px;font-weight:700}#lap small{font-size:14px;color:var(--petal)}
+#tag{position:fixed;left:0;top:0;text-align:center;pointer-events:none!important;will-change:transform}#tag-name{display:inline-block;padding:1px 9px;border-radius:4px;background:rgba(29,43,36,.62);color:#fff;font-size:13px}
+#bubble{width:max-content;max-width:230px;margin:0 auto 5px;padding:7px 13px;border-radius:12px;background:var(--paper);box-shadow:0 4px 14px rgba(24,32,40,.25);font-size:15px;overflow-wrap:anywhere;opacity:0;transform:translateY(6px);transition:.2s}#bubble.on{opacity:1;transform:none}
+dialog{border:0;padding:0;width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink)}dialog::backdrop{background:rgba(29,43,36,.42)}
+dialog .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 10px 20px}dialog h2{margin:0;font-size:20px}dialog .hd button{min-width:44px;min-height:44px;border:0;background:none;font-weight:600;color:var(--green-d)}
+dialog .line{height:8px}dialog .line::after{width:8px;height:8px;margin-left:-4px}
+.stops{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px 20px 20px}.stops button{padding:10px;border:2px solid #d9d0b9;border-radius:6px;background:#fff;text-align:left;line-height:1.3}.stops button:hover{border-color:var(--green)}.stops b{display:block}.stops span{font-size:14px;color:var(--mute)}
+.opts{padding:14px 20px 20px;display:grid;gap:18px}.opts h3{margin:0 0 7px;font-size:15px}.opts p{margin:5px 0 0;font-size:14px;color:var(--mute)}.three{grid-template-columns:repeat(3,1fr)!important}
+.sw{display:flex;gap:10px;align-items:center;min-height:36px;font-weight:500;font-size:15px}.sw input{width:20px;height:20px;accent-color:var(--green)}input[type=range]{width:100%;accent-color:var(--green);height:30px}
+#fail{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:var(--cream);text-align:center}
+@media (max-width:760px){#start{align-items:end;padding:12px 12px var(--b)}#start .board{margin:auto auto 0}h1{font-size:33px}#start header{padding:12px 20px 9px}#start form{padding:13px 18px 16px;gap:10px}#start .line{height:14px}#start .line::after{width:14px;height:14px;margin-left:-7px}h1+p{font-size:14px}
+#where{min-width:136px}#place-ja{font-size:17px}.top{gap:6px}.pill{padding:8px 11px;font-size:14px}#lap{top:calc(var(--t) + 132px);gap:11px}#toast{top:calc(var(--t) + 142px)}}
+@media (max-height:480px){#start{align-items:center}#start .board{display:grid;grid-template-columns:1fr 1.5fr;width:min(620px,100%);margin:0}#start .line{display:none}#start header{align-self:center}.tip{display:none}#toast{top:var(--t)}#stick{width:108px;height:108px}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the town"></canvas>
+
+<main id="start">
+  <div class="board">
+    <header><h1 lang="ja">さくら町</h1><p>Partner, a small Japanese town</p></header>
+    <div class="line"></div>
+    <form id="join">
+      <label>Your name<input id="name" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Name shown above you" required></label>
+      <fieldset><legend>Character</legend><div class="pair">
+        <label><input type="radio" name="who" value="female" checked><span>Female</span></label>
+        <label><input type="radio" name="who" value="male"><span>Male</span></label>
+      </div></fieldset>
+      <button class="go" id="go" disabled>Preparing the town</button>
+      <div id="load" role="progressbar" aria-label="Loading"><i id="bar"></i></div>
+      <p class="tip k">WASD to walk, Shift to run, drag to look, E to interact</p>
+      <p class="tip m">Right stick to walk, drag to look, pinch to zoom</p>
+    </form>
+  </div>
+</main>
+
+<div id="hud">
+  <div id="tag" hidden><div id="bubble"><span id="bubble-text"></span></div><span id="tag-name"></span></div>
+  <div id="where" class="board"><div class="in"><span id="place-ja" lang="ja">赤い橋</span><span id="place-en">Red Bridge</span></div><div class="line"></div><div id="when"><span id="phase"></span><span id="clock"></span></div></div>
+  <div id="timebar" role="group" aria-label="Time of day"><button class="pill" data-hour="7.5">Morning</button><button class="pill" data-hour="12">Noon</button><button class="pill" data-hour="18.2">Evening</button><button class="pill" data-hour="22.5">Night</button><button class="pill on" id="btn-auto">Auto</button></div>
+  <div class="top"><button class="pill" id="btn-cam" aria-pressed="true">View: FPP</button><button class="pill" id="btn-sound" aria-pressed="true">Sound: On</button><button class="pill" id="btn-chat" aria-expanded="false" aria-controls="chatbox">Chat</button><button class="pill" id="btn-places">Places</button><button class="pill" id="btn-settings">Settings</button></div>
+  <div id="fps" hidden>60 fps</div>
+  <div id="lap" hidden><span id="lap-time">0:00.0</span><span id="lap-speed">0 km/h</span><small id="lap-best"></small></div>
+  <div id="toast" role="status"><p id="toast-en"></p><p id="toast-ja" lang="ja"></p></div>
+  <div id="chatbox"><ul id="log" aria-live="polite"></ul><form id="chat"><input id="chat-in" maxlength="120" autocomplete="off" aria-label="Chat message" placeholder="Say something (only you for now)"><button class="pill">Say</button></form></div>
+  <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+  <div class="emote"><button class="pill" id="btn-wave">Wave</button><button class="pill" id="btn-bow">Bow</button></div>
+  <button id="act" disabled><kbd>E</kbd><span><span id="act-en"></span><span id="act-ja" lang="ja"></span></span></button>
+</div>
+<div id="rotate" role="alert"><div class="in"><span class="ph" aria-hidden="true">🌸</span><h2>Landscape me khelo</h2><p>Phone ko ghuma lo, town zyada cute lagega.<br>Rotate your phone to landscape.</p></div></div>
+<div id="fade"></div>
+
+<dialog id="places" class="board" aria-labelledby="h-places"><div class="hd"><h2 id="h-places">Places</h2><button data-close>Close</button></div><div class="line"></div><div class="stops" id="stops"></div></dialog>
+<dialog id="settings" class="board" aria-labelledby="h-set"><div class="hd"><h2 id="h-set">Settings</h2><button data-close>Close</button></div><div class="line"></div>
+  <div class="opts">
+    <section><h3 id="h-g">GRAPHIC ENHANCE</h3><div class="pair three" role="radiogroup" aria-labelledby="h-g">
+      <label><input type="radio" name="tier" value="auto" checked><span>Auto</span></label><label><input type="radio" name="tier" value="smooth"><span>Smooth</span></label><label><input type="radio" name="tier" value="pretty"><span>Pretty</span></label></div>
+      <label class="sw" id="row-4k"><input type="checkbox" id="k4"> 4K render scale</label><p id="stat"></p></section>
+    <section><h3><label for="hour">LIGHT ENHANCE: time of day</label></h3><input type="range" id="hour" min="0" max="23.9" step="0.1"><label class="sw"><input type="checkbox" id="flow" checked> Let the day pass (24 hours in 10 minutes)</label></section>
+    <section><h3>MOTION GRAPHICS</h3><label class="sw"><input type="checkbox" id="motion" checked> Falling petals and camera movement</label></section>
+  </div></dialog>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const fail = (why) => { if ($('fail')) return; const d = document.createElement('div'); d.id = 'fail'; d.innerHTML = '<div><h2>The town could not open</h2><p></p><button class="go">Try again</button></div>'; d.querySelector('p').textContent = why; d.querySelector('button').onclick = () => location.reload(); document.body.append(d); };
+if (matchMedia('(pointer:coarse)').matches) document.documentElement.classList.add('touch');
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('partner-town') || '{}')[k]; } catch { return undefined; } }, set(o) { try { localStorage.setItem('partner-town', JSON.stringify({ ...JSON.parse(localStorage.getItem('partner-town') || '{}'), ...o })); } catch { /* private mode */ } } };
+if (store.get('name')) $('name').value = store.get('name');
+let want = store.get('variant') === 'male' ? 'male' : 'female'; document.querySelector(`[name=who][value=${want}]`).checked = true;
+
+async function boot() {
+  const T0 = performance.now();
+  const [THREE, { TOWN_CONFIG }, { createEnvironment }, { createBuildings }, { enhanceBuildings }, { createInteriors }, { createVehicles }, { createRaceTrack }, { createQuality, applyRealism }, { createDayNight }, links, E, { createNPCs }, { createSound }] = await Promise.all([
+    import('three'), import('./src/town-config.js'), import('./src/scene/environment.js'), import('./src/scene/buildings.js'), import('./src/scene/building-textures.js'), import('./src/scene/interiors.js'),
+    import('./src/scene/vehicles.js'), import('./src/scene/race-track.js'), import('./src/scene/quality.js'), import('./src/scene/day-night.js'), import('./src/town-links.js'), import('./src/engine.js'), import('./src/scene/npcs.js'), import('./src/sound.js')]);
+  const step = async (pct) => { $('bar').style.width = pct + '%'; await new Promise((r) => setTimeout(r, 0)); };
+  await step(20);
+
+  const canvas = $('view');
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch { return fail('This browser has 3D graphics (WebGL 2) switched off. Turning on hardware acceleration usually fixes it.'); }
+  renderer.setSize(innerWidth, innerHeight, false); renderer.info.autoReset = false;
+  const device = E.readDevice(renderer), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 950);
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, settings = { motion: store.get('motion') !== undefined ? store.get('motion') : !calm };
+  const rich = device.strong && !device.touch ? 'high' : 'low', focus = new THREE.Vector3(-14, 0, 0);
+
+  // finished modules, in handoff order
+  const env = createEnvironment(THREE, TOWN_CONFIG, { quality: rich, fog: false, focus }); await step(42);
+  const buildings = createBuildings(THREE, TOWN_CONFIG); await step(50);
+  const detailOptions = { glowIntensity: 0.5, sitPoints: buildings.sitPoints, shadows: !device.weak };
+  const details = enhanceBuildings(THREE, buildings.group, TOWN_CONFIG, detailOptions); await step(64);
+  const interiors = createInteriors(THREE, TOWN_CONFIG, { quality: rich === 'high' ? 'pretty' : 'smooth', layout: links.INTERIOR_LAYOUT }); await step(78);
+  const vehicles = createVehicles(THREE, TOWN_CONFIG), race = createRaceTrack(THREE, TOWN_CONFIG, { centre: links.CIRCUIT_CENTRE }); await step(86);
+  const world = links.linkTown(THREE, { scene, config: TOWN_CONFIG, env, buildings, interiors, vehicles, race, detailOptions });
+  for (const r of world.roots) applyRealism(THREE, r);
+  const npcs = createNPCs(THREE); scene.add(npcs.group);
+  const sound = createSound();
+  await step(92);
+
+  // ---------- quality tier + day-night, rebuilt together when the tier changes ----------
+  let q = null, dn = null, tier = '', ratio = 1, sky = null, moon = null, stars = null, engine = null;
+  const dnOptions = { renderer, startHour: 16.5, cycleMinutes: 10, paused: store.get('flow') === false, onPhase: (p, k) => world.setLamps(k) };
+  const fit = () => { const w = innerWidth, h = innerHeight; q.resize(w, h); if (renderer.getPixelRatio() !== ratio) { renderer.setPixelRatio(ratio); renderer.setSize(w, h); q.composer.setPixelRatio(ratio); } };
+  function applyQuality(t, r) {
+    ratio = r;
+    if (t !== tier) {
+      if (dn) { dnOptions.startHour = dn.getTime(); dn.dispose(); q.dispose(); }
+      tier = t; const R = t === 'pretty' ? 40 : 30;
+      q = createQuality(THREE, renderer, scene, camera, TOWN_CONFIG, { quality: t, center: focus, shadowRadius: R });
+      // the day-night sun stands 120 m out and swings low, so the shadow box is squared and deepened
+      const c = q.sun.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.near = 30; c.far = 230; c.updateProjectionMatrix(); if (t === 'smooth' || device.weak) q.sun.shadow.mapSize.set(1024, 1024); if (q.sun.shadow.map) { q.sun.shadow.map.dispose(); q.sun.shadow.map = null; }
+      dn = createDayNight(THREE, scene, q, dnOptions); sky = scene.getObjectByName('skyDome'); moon = scene.getObjectByName('moon'); stars = scene.getObjectByName('day-night'); world.setLamps(dn.lampGlow);
+    }
+    fit();
+  }
+  const notify = (en, ja) => { if (engine) engine.toast(en, ja); syncUI(); };
+  const gov = E.createGovernor(device, applyQuality, notify);
+  const saved = store.get('tier'); if (saved === 'smooth' || saved === 'pretty') gov.setMode(saved); if (store.get('hi') && device.strong) gov.setHi(true); gov.send();
+  addEventListener('resize', () => { fit(); gov.pause(1500); });
+
+  // LIGHT ENHANCE: runs after day-night each frame. Fixes the sun direction at dawn, keeps the
+  // shadow light on through the night, and gives closed rooms a steady lamp-lit balance.
+  const sunDir = new THREE.Vector3(), hemi = () => scene.getObjectByName('townFill'); let fill = hemi();
+  function light() {
+    const t = dn.getTime(), sun = q.sun, area = engine.area; if (!fill || fill.parent !== scene) fill = hemi();
+    sun.castShadow = dn.getTime() > 6.2 && dn.getTime() < 19.4; // no shadow pass at midnight: moonlight + lamps carry it, cheaper and softer
+    if (t > 4.8 && t < 6.2) { let k = (t - 4.8) / 1.4; k = k * k * (3 - 2 * k); const el = 0.3 - 0.2 * k, az = 4.4 + 0.033 * k; sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); sun.position.copy(sun.target.position).addScaledVector(sunDir, 120); sky.material.uniforms.uSunDir.value.copy(sunDir); moon.position.copy(sunDir).multiplyScalar(400); moon.lookAt(stars.position); }
+    else sunDir.copy(sun.position).sub(sun.target.position).normalize();
+    if (area.indoor) { sun.position.copy(sun.target.position); sun.position.y += 120; sun.position.x += 25; sun.position.z += 30; sun.intensity = 0.5; sun.color.setHex(0xffe6c4); fill.intensity = 0.62; fill.color.setHex(0xfff0dc); fill.groundColor.setHex(0x9a8466); scene.environmentIntensity = 0.3; renderer.toneMappingExposure = 0.95; scene.fog.density = 0.002; }
+    else { const night = Math.max(0, 1 - sun.intensity / 1.1); fill.intensity += night * 0.42; renderer.toneMappingExposure += night * 0.16; world.setLight(sunDir, scene.fog.color, 1 - night); }
+  }
+
+  engine = E.createEngine(THREE, {
+    scene, camera, canvas, world, governor: gov, settings, time: () => dn.getTime(),
+    phase: () => ({ night: 'Night 夜', dawn: 'Dawn 夜明け', morning: 'Morning 朝', noon: 'Midday 昼', afternoon: 'Afternoon 午後', evening: 'Evening 夕方', dusk: 'Dusk 夕暮れ' })[dn.phase],
+    onArea: (a) => { stars.position.set(a.centre[0], 0, a.centre[1]); if (world.petals) world.petals.visible = settings.motion && !!a.petals; }
+  });
+  engine.setAvatar(want);
+
+  // ---------- menus ----------
+  for (const r of document.querySelectorAll('[name=who]')) r.addEventListener('change', () => engine.setAvatar(want = r.value));
+  for (const t of world.travel) { const b = document.createElement('button'); b.innerHTML = '<b></b><span lang="ja"></span>'; b.firstChild.textContent = t.en; b.lastChild.textContent = t.ja; b.onclick = () => { $('places').close(); engine.travel(t); }; $('stops').append(b); }
+  for (const n of ['places', 'settings']) { $('btn-' + n).onclick = () => { syncUI(); $(n).showModal(); }; $(n).addEventListener('click', (e) => { if (e.target === $(n) || e.target.closest('[data-close]')) $(n).close(); }); }
+  function syncUI() {
+    document.querySelector(`[name=tier][value=${gov.mode}]`).checked = true; $('k4').checked = gov.hi; $('k4').disabled = !device.strong; $('row-4k').lastChild.textContent = device.strong ? ' 4K render scale' : ' 4K render scale (needs a stronger GPU)';
+    $('hour').value = dn.getTime(); $('flow').checked = !dnOptions.paused; $('motion').checked = settings.motion;
+    const s = renderer.getDrawingBufferSize(new THREE.Vector2()); $('stat').textContent = `Now: ${tier === 'pretty' ? 'Pretty' : 'Smooth'}, ${s.x} × ${s.y}, ${gov.fps} fps`;
+  }
+  const keep = () => { store.set({ tier: gov.mode, hi: gov.hi, motion: settings.motion, flow: !dnOptions.paused }); syncUI(); };
+  for (const r of document.querySelectorAll('[name=tier]')) r.addEventListener('change', () => { gov.setMode(r.value); keep(); });
+  $('k4').onchange = (e) => { gov.setHi(e.target.checked); keep(); };
+  $('hour').oninput = (e) => dn.setTime(+e.target.value);
+  $('flow').onchange = (e) => { dnOptions.paused = !e.target.checked; syncTimebar(); keep(); };
+  // player-chosen time of day: smooth glide, auto-cycle pauses until Auto
+  let timeTarget = null;
+  const syncTimebar = () => { $('btn-auto').classList.toggle('on', !dnOptions.paused); for (const b of document.querySelectorAll('#timebar [data-hour]')) b.classList.toggle('on', dnOptions.paused && Math.abs(dn.getTime() - +b.dataset.hour) < 0.35); };
+  for (const b of document.querySelectorAll('#timebar [data-hour]')) b.onclick = () => { timeTarget = +b.dataset.hour; dnOptions.paused = true; syncTimebar(); keep(); };
+  $('btn-auto').onclick = () => { timeTarget = null; dnOptions.paused = false; syncTimebar(); keep(); };
+  $('btn-sound').onclick = () => { const m = sound.toggleMute(); $('btn-sound').textContent = m ? 'Sound: Off' : 'Sound: On'; $('btn-sound').setAttribute('aria-pressed', String(!m)); };
+  syncTimebar();
+  $('motion').onchange = (e) => { settings.motion = e.target.checked; world.petals.visible = settings.motion && !!engine.area.petals; keep(); };
+  setInterval(() => { if ($('settings').open) { const h = document.activeElement === $('hour'); const v = $('hour').value; syncUI(); if (h) $('hour').value = v; } }, 1000);
+  $('join').addEventListener('submit', (e) => { e.preventDefault(); if ($('go').disabled) return; const n = $('name').value.trim() || 'Guest'; store.set({ name: n, variant: want }); document.activeElement.blur(); $('start').inert = true; try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch { /* unsupported: rotate overlay covers it */ } sound.start(); engine.start(n, want); });
+
+  // ---------- frame loop ----------
+  let last = performance.now(), time = 0, fpsAcc = 0, fpsN = 0, fpsT = 0; const sndState = { x: 0, z: 0, indoor: false, hour: 12, speed: 0, mode: 'walk', trainDist: 999, crossing: false };
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const ms = now - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); last = now; time += dt; gov.tick(ms);
+    if (ms > 0 && ms < 250) { fpsAcc += ms; fpsN++; fpsT += ms; if (fpsT >= 500 && fpsN) { const f = Math.round(1000 / (fpsAcc / fpsN)); $('fps').hidden = false; $('fps').textContent = f + ' fps'; gov.fps = f; fpsAcc = fpsN = fpsT = 0; } }
+    const a = engine.area;
+    if (a.id === 'town') { vehicles.update(time, dt); world.postVehicles(dt); details.update(time, dt); npcs.update(dt, engine.player.pos); }
+    npcs.group.visible = a.id === 'town';
+    if (a.id === 'circuit') race.update(time, dt);
+    if (a.indoor) interiors.update(time, dt); else env.update(time, dt);
+    engine.update(dt);
+    const p = engine.player.pos; focus.copy(p); if (Math.abs(q.sun.target.position.x - p.x) + Math.abs(q.sun.target.position.z - p.z) > 1.5 || a.indoor) q.sun.target.position.set(Math.round(p.x), p.y, Math.round(p.z));
+    if (timeTarget !== null) { let d = timeTarget - dn.getTime(); d = ((d + 36) % 24) - 12; if (Math.abs(d) < 0.02) { dn.setTime(timeTarget); timeTarget = null; syncTimebar(); } else dn.setTime(dn.getTime() + d * Math.min(1, dt * 1.6)); }
+    dn.update(time, dt); light();
+    { const vs = vehicles.state || {}; sndState.x = engine.player.pos.x; sndState.z = engine.player.pos.z; sndState.indoor = !!a.indoor; sndState.hour = dn.getTime(); sndState.speed = engine.player.speed; sndState.mode = engine.player.mode; sndState.trainDist = Math.hypot(engine.player.pos.x - (vs.trainX || -260), engine.player.pos.z - 74); sndState.crossing = !!vs.crossing; sound.update(dt, sndState); } q.update(time, dt); renderer.info.reset(); q.composer.render(dt);
+  }
+  await step(97); requestAnimationFrame(frame); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  $('bar').style.width = '100%'; $('load').style.visibility = 'hidden'; $('go').disabled = false; $('go').textContent = 'Walk into town';
+  if (new URLSearchParams(location.search).has('debug')) window.__town = { engine, world, renderer, scene, camera, gov, device, interiors, get dn() { return dn; }, get q() { return q; }, loadMs: Math.round(performance.now() - T0) };
+}
+boot().catch((e) => { console.error(e); fail('Part of the game did not load. Check your connection and try again.'); });
+</script>
+</body>
+</html>
